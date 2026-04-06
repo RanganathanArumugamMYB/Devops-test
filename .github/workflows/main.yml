@@ -1,0 +1,154 @@
+name: Test GitHub App Token Generation
+
+on:
+  workflow_dispatch:
+    # Manual trigger only
+
+jobs:
+  test-github-app:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate GitHub App Token
+        id: app-token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: 3291163
+          private-key: |
+            -----BEGIN RSA PRIVATE KEY-----
+            MIIEpQIBAAKCAQEA82KEzFnNgsYdXc0dJVxrF9Ins3EiZ89Sv7NFPz8MOEUT5cB7
+            x0njuiYFYtNhl0IuM+9z6o7aQN2/Fxh9aezjJJ1SW1Wyl9SI8bQ6gD/4Zxlgko97
+            uhfusbLC3E2icC7HV44yDauqBRosyTqAxNGzf5yMDYegqX5Miy6I9fmRxOAcJCZD
+            SXg/3BuUt7SEt3UYEDntzRFo3wqYZNrGEyHexxTzO8ikqq7NQW4RHOrFbZPnmrve
+            zqp2EY970+PuIJkRJTduEmeJNU94d6XAm7gTUIwXvPV/rWRGx8BsqPUBisT5YZt4
+            1cO8g7b2AIDdU1NezV6dLCHtEnW3f5J49Zd0awIDAQABAoIBAQCLYQEB8e+iE4if
+            viYRzkI6Kwy3U3PLlUwjIivm01lRJCYH7do0v5jdcoalGL6Lm8fP0DJGwjY07YhQ
+            VqMDtThDMKEIUyRqlLk0Ce1yoq/DgyHt7KODZ883DlNPTFpY+kEIYBNEBunf8CRz
+            vMAfdqPf0avW17PnPL/i+OxQSPL0lfE+trifAx/bk55gOIktrzu99c/4CvfIieIu
+            qeWSM5lHyNCAbpm7A0+nbGtnS1BIG355W2BpMp+LwQVW76qFDO5JUXVYNlxvF2Ri
+            6s0pRdnmtqZP5L7o+HlFCEADAV431rEHL4vsnINxCy0nrNo/Fcp9767sb8dAvn8R
+            usVobAiZAoGBAPwslExWaS73kdLe/4sxe8gw1bAv9o0zhU3iAAFwRwzmgRcWQZL/
+            QMVzUgEza0eDsrE64sHM0j0PGkJslH8ov29XMRdUfpxwvCWO3QclFdFFxrgpC2Vi
+            cf9tHXqppynctS7Uqa0bEXw1CUceJH7zu5+v42QmReIvy+O8sc9nRyB3AoGBAPcT
+            zXnQDFojkyZsdTPCgDjiapPxDT6Xh89XEeFi2Fcr0dc2m1VLw70tlUJlf9l0qzFV
+            rdCkUj7tfHevyJ6bsCorSJnA/Per7qr1uOftgPhdQsAgMEIhJr6TSdXIpQOCrHpb
+            SJQ5umbnWyr1sQnhuxwRMgp38zj1N+IY9cXAspytAoGAKsHEQ01DeFsxtndpDMjP
+            HBproPwA6eAaciInrhbDdUSADtIPPEVbTh9HgDyfq/iAi9xYJlP8Ma4l3a1bYFQg
+            YVh/Ul1ZOl1DCXs3rsZy9JDIKOGMtRwECDMQFIQ/e7GYZuBYBKnaRR0Y/Z32wi/B
+            WEoSXCDBKKDCCVMtMuVoAfECgYEA0OMGEdlJyB9Rdee2AseKvgz2DBN8nhFgOXQk
+            Yse9nZ0ncGrzUl6WoubZzOOg/ki7vx7vr3htLFR9qXaNB0Ma4dvsKklV1VKfmhva
+            cwKByfiWyXWtNwtuBSri/oH+uIQOq/dm2iIgLIWmtyA2x+L23NjQ1Lbqg5oV3+o4
+            RzMODpUCgYEAlehK5Ug8ckTRonpZjtjRMZ0zEsVl22Q81ke08rMClRtV66bAyVnb
+            qp1PKC2Oj72FjXyToBpRVnm2TgsA7nmLxitalFdrUGi/EDSrQpyQuyQLlAFmP2P/
+            BmJwSx6Gctb7jIeAPSLjP0xXEC1m271vffOCw+clXiYvPqYpwcLFrU4=
+            -----END RSA PRIVATE KEY-----
+          owner: "RanganathanArumugamMYB"
+
+      - name: Verify Token Generation
+        run: |
+          echo "========================================="
+          echo "🔍 TESTING GITHUB APP TOKEN"
+          echo "========================================="
+          
+          # Check if token was generated
+          if [ -z "${{ steps.app-token.outputs.token }}" ]; then
+            echo "❌ FAILED: No token generated"
+            exit 1
+          else
+            echo "✅ SUCCESS: Token generated successfully"
+            echo "Token length: ${#{{ steps.app-token.outputs.token }}} characters"
+          fi
+          
+          echo ""
+          echo "========================================="
+          echo "🔍 TESTING TOKEN PERMISSIONS"
+          echo "========================================="
+          
+          # Test 1: Get authenticated user/app info
+          echo "Test 1: Getting app information..."
+          RESPONSE=$(curl -s -H "Authorization: Bearer ${{ steps.app-token.outputs.token }}" \
+                         -H "Accept: application/vnd.github.v3+json" \
+                         https://api.github.com/app)
+          
+          if echo "$RESPONSE" | grep -q "id"; then
+            APP_ID=$(echo "$RESPONSE" | jq -r '.id')
+            APP_NAME=$(echo "$RESPONSE" | jq -r '.name')
+            echo "✅ App ID: $APP_ID"
+            echo "✅ App Name: $APP_NAME"
+          else
+            echo "❌ Failed to get app info"
+            echo "Response: $RESPONSE"
+          fi
+          
+          echo ""
+          echo "Test 2: Checking organization access..."
+          # Test 2: Get organization info
+          ORG_RESPONSE=$(curl -s -H "Authorization: Bearer ${{ steps.app-token.outputs.token }}" \
+                              -H "Accept: application/vnd.github.v3+json" \
+                              https://api.github.com/orgs/Tolaram-Pte-Ltd)
+          
+          if echo "$ORG_RESPONSE" | grep -q "login"; then
+            ORG_NAME=$(echo "$ORG_RESPONSE" | jq -r '.login')
+            echo "✅ Organization access: $ORG_NAME"
+          else
+            echo "❌ Cannot access organization"
+            echo "Response: $ORG_RESPONSE"
+          fi
+          
+          echo ""
+          echo "Test 3: Checking team access..."
+          # Test 3: Get DevOps team members
+          TEAM_RESPONSE=$(curl -s -H "Authorization: Bearer ${{ steps.app-token.outputs.token }}" \
+                              -H "Accept: application/vnd.github.v3+json" \
+                              https://api.github.com/orgs/Tolaram-Pte-Ltd/teams/DevOps/members)
+          
+          if echo "$TEAM_RESPONSE" | grep -q "login"; then
+            MEMBER_COUNT=$(echo "$TEAM_RESPONSE" | jq '. | length')
+            echo "✅ Can access DevOps team"
+            echo "   Members found: $MEMBER_COUNT"
+            echo "   Members:"
+            echo "$TEAM_RESPONSE" | jq -r '.[].login' | while read member; do echo "     - $member"; done
+          else
+            echo "⚠️  Cannot access DevOps team (might not exist or no permission)"
+          fi
+          
+          echo ""
+          echo "========================================="
+          echo "📊 TOKEN INFORMATION"
+          echo "========================================="
+          echo "Token starts with: ${#{{ steps.app-token.outputs.token }}}"
+          echo "Token type: GitHub App Installation Token"
+          echo "Token expiry: 1 hour from generation"
+          
+          echo ""
+          echo "========================================="
+          echo "✅ TEST COMPLETE"
+          echo "========================================="
+
+      - name: Test GitHub CLI with Token
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          echo "Testing GitHub CLI authentication..."
+          
+          # Test gh CLI
+          if gh auth status 2>/dev/null; then
+            echo "✅ GitHub CLI authenticated successfully"
+          else
+            echo "❌ GitHub CLI authentication failed"
+          fi
+          
+          echo ""
+          echo "Testing API calls with gh CLI..."
+          
+          # Get current user
+          gh api user --jq '.login' 2>/dev/null && echo "✅ Authenticated as app" || echo "❌ Failed to get user"
+          
+          # List organizations
+          echo ""
+          echo "Organizations accessible:"
+          gh api user/orgs --jq '.[].login' 2>/dev/null || echo "No organizations accessible"
+          
+          # List teams in organization
+          echo ""
+          echo "Teams in Tolaram-Pte-Ltd:"
+          gh api orgs/Tolaram-Pte-Ltd/teams --jq '.[].name' 2>/dev/null || echo "Cannot list teams"
