@@ -123,32 +123,3 @@ jobs:
           echo "========================================="
           echo "✅ TEST COMPLETE"
           echo "========================================="
-
-      - name: Test GitHub CLI with Token
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-        run: |
-          echo "Testing GitHub CLI authentication..."
-          
-          # Test gh CLI
-          if gh auth status 2>/dev/null; then
-            echo "✅ GitHub CLI authenticated successfully"
-          else
-            echo "❌ GitHub CLI authentication failed"
-          fi
-          
-          echo ""
-          echo "Testing API calls with gh CLI..."
-          
-          # Get current user
-          gh api user --jq '.login' 2>/dev/null && echo "✅ Authenticated as app" || echo "❌ Failed to get user"
-          
-          # List organizations
-          echo ""
-          echo "Organizations accessible:"
-          gh api user/orgs --jq '.[].login' 2>/dev/null || echo "No organizations accessible"
-          
-          # List teams in organization
-          echo ""
-          echo "Teams in Tolaram-Pte-Ltd:"
-          gh api orgs/Tolaram-Pte-Ltd/teams --jq '.[].name' 2>/dev/null || echo "Cannot list teams"
