@@ -1,0 +1,261 @@
+name: Set DevOps Members as Maintainers
+
+on:
+  workflow_dispatch:
+    inputs:
+      test_teams:
+        description: 'Comma-separated list of teams to test (leave empty for all teams)'
+        required: false
+  schedule:
+    - cron: '0 0 * * *'
+
+jobs:
+  set-maintainers:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Generate GitHub App Token
+        id: app-token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: "3291163"
+          private-key: |
+            -----BEGIN RSA PRIVATE KEY-----
+            MIIEpQIBAAKCAQEA82KEzFnNgsYdXc0dJVxrF9Ins3EiZ89Sv7NFPz8MOEUT5cB7
+            x0njuiYFYtNhl0IuM+9z6o7aQN2/Fxh9aezjJJ1SW1Wyl9SI8bQ6gD/4Zxlgko97
+            uhfusbLC3E2icC7HV44yDauqBRosyTqAxNGzf5yMDYegqX5Miy6I9fmRxOAcJCZD
+            SXg/3BuUt7SEt3UYEDntzRFo3wqYZNrGEyHexxTzO8ikqq7NQW4RHOrFbZPnmrve
+            zqp2EY970+PuIJkRJTduEmeJNU94d6XAm7gTUIwXvPV/rWRGx8BsqPUBisT5YZt4
+            1cO8g7b2AIDdU1NezV6dLCHtEnW3f5J49Zd0awIDAQABAoIBAQCLYQEB8e+iE4if
+            viYRzkI6Kwy3U3PLlUwjIivm01lRJCYH7do0v5jdcoalGL6Lm8fP0DJGwjY07YhQ
+            VqMDtThDMKEIUyRqlLk0Ce1yoq/DgyHt7KODZ883DlNPTFpY+kEIYBNEBunf8CRz
+            vMAfdqPf0avW17PnPL/i+OxQSPL0lfE+trifAx/bk55gOIktrzu99c/4CvfIieIu
+            qeWSM5lHyNCAbpm7A0+nbGtnS1BIG355W2BpMp+LwQVW76qFDO5JUXVYNlxvF2Ri
+            6s0pRdnmtqZP5L7o+HlFCEADAV431rEHL4vsnINxCy0nrNo/Fcp9767sb8dAvn8R
+            usVobAiZAoGBAPwslExWaS73kdLe/4sxe8gw1bAv9o0zhU3iAAFwRwzmgRcWQZL/
+            QMVzUgEza0eDsrE64sHM0j0PGkJslH8ov29XMRdUfpxwvCWO3QclFdFFxrgpC2Vi
+            cf9tHXqppynctS7Uqa0bEXw1CUceJH7zu5+v42QmReIvy+O8sc9nRyB3AoGBAPcT
+            zXnQDFojkyZsdTPCgDjiapPxDT6Xh89XEeFi2Fcr0dc2m1VLw70tlUJlf9l0qzFV
+            rdCkUj7tfHevyJ6bsCorSJnA/Per7qr1uOftgPhdQsAgMEIhJr6TSdXIpQOCrHpb
+            SJQ5umbnWyr1sQnhuxwRMgp38zj1N+IY9cXAspytAoGAKsHEQ01DeFsxtndpDMjP
+            HBproPwA6eAaciInrhbDdUSADtIPPEVbTh9HgDyfq/iAi9xYJlP8Ma4l3a1bYFQg
+            YVh/Ul1ZOl1DCXs3rsZy9JDIKOGMtRwECDMQFIQ/e7GYZuBYBKnaRR0Y/Z32wi/B
+            WEoSXCDBKKDCCVMtMuVoAfECgYEA0OMGEdlJyB9Rdee2AseKvgz2DBN8nhFgOXQk
+            Yse9nZ0ncGrzUl6WoubZzOOg/ki7vx7vr3htLFR9qXaNB0Ma4dvsKklV1VKfmhva
+            cwKByfiWyXWtNwtuBSri/oH+uIQOq/dm2iIgLIWmtyA2x+L23NjQ1Lbqg5oV3+o4
+            RzMODpUCgYEAlehK5Ug8ckTRonpZjtjRMZ0zEsVl22Q81ke08rMClRtV66bAyVnb
+            qp1PKC2Oj72FjXyToBpRVnm2TgsA7nmLxitalFdrUGi/EDSrQpyQuyQLlAFmP2P/
+            BmJwSx6Gctb7jIeAPSLjP0xXEC1m271vffOCw+clXiYvPqYpwcLFrU4=
+            -----END RSA PRIVATE KEY-----
+          owner: "Tolaram-Pte-Ltd"
+
+      - name: Set DevOps Members as Maintainers for All Teams
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          ORG: "metaybai"
+          DEVOPS_TEAM: "DevOps"
+        run: |
+          # Disable exit on error for better handling
+          set +e
+          
+          # Get all members from DevOps team
+          echo "Fetching DevOps team members..."
+          DEVOPS_MEMBERS=$(gh api "orgs/$ORG/teams/$DEVOPS_TEAM/members" --jq '.[].login' 2>/dev/null)
+          
+          if [ -z "$DEVOPS_MEMBERS" ]; then
+            echo "❌ No members found in DevOps team"
+            exit 1
+          fi
+          
+          echo "DevOps Team Members:"
+          echo "$DEVOPS_MEMBERS" | while read member; do echo "  - $member"; done
+          echo "-----------------------------------"
+          
+          # Check if this is a manual test with specific teams
+          TEST_TEAMS="${{ github.event.inputs.test_teams }}"
+          
+          if [ -n "$TEST_TEAMS" ] && [ "$TEST_TEAMS" != "null" ]; then
+            # Convert comma-separated list to space-separated
+            ALL_TEAMS=$(echo "$TEST_TEAMS" | tr ',' ' ')
+            echo "🔧 TEST MODE: Processing specific teams: $ALL_TEAMS"
+          else
+            echo "Fetching all teams..."
+            ALL_TEAMS=$(gh api "orgs/$ORG/teams" --jq '.[].slug' 2>/dev/null | grep -v "^$DEVOPS_TEAM$" || true)
+          fi
+          
+          if [ -z "$ALL_TEAMS" ]; then
+            echo "⚠️ No teams to process"
+            exit 0
+          fi
+          
+          echo "Teams to process: $ALL_TEAMS"
+          echo "-----------------------------------"
+          
+          TEAM_COUNT=0
+          MEMBER_COUNT=0
+          SKIPPED_COUNT=0
+          FAILED_COUNT=0
+          SUCCESSFUL_TEAMS=""
+          FAILED_TEAMS=""
+          
+          # For each team, add DevOps members as maintainers
+          for TEAM in $ALL_TEAMS; do
+            echo ""
+            echo "========================================="
+            echo "Processing team: $TEAM"
+            echo "========================================="
+            
+            # First, verify if the team exists
+            echo "  Verifying team exists..."
+            if ! gh api "orgs/$ORG/teams/$TEAM" --silent 2>/dev/null; then
+              echo "    ❌ Team $TEAM does not exist or you don't have access"
+              echo "    Skipping this team..."
+              FAILED_TEAMS="${FAILED_TEAMS}\n  - $TEAM (does not exist)"
+              ((FAILED_COUNT++))
+              continue
+            fi
+            
+            echo "    ✅ Team $TEAM exists"
+            
+            # Get current members of the team
+            echo "  Fetching current team members..."
+            CURRENT_MEMBERS=$(gh api "orgs/$ORG/teams/$TEAM/members" --jq '.[].login' 2>/dev/null)
+            
+            if [ -z "$CURRENT_MEMBERS" ]; then
+              echo "    No existing members found"
+              CURRENT_MEMBERS=""
+            else
+              echo "    Current members:"
+              echo "$CURRENT_MEMBERS" | while read member; do echo "      - $member"; done
+            fi
+            
+            ((TEAM_COUNT++))
+            
+            TEAM_SUCCESS=true
+            TEAM_ADDED_COUNT=0
+            TEAM_SKIPPED_COUNT=0
+            
+            # Process each DevOps member
+            while IFS= read -r MEMBER; do
+              if [ -z "$MEMBER" ]; then
+                continue
+              fi
+              
+              # Check if member is already a member
+              FOUND=false
+              if [ -n "$CURRENT_MEMBERS" ]; then
+                while IFS= read -r EXISTING_MEMBER; do
+                  if [ "$MEMBER" = "$EXISTING_MEMBER" ]; then
+                    FOUND=true
+                    break
+                  fi
+                done <<< "$CURRENT_MEMBERS"
+              fi
+              
+              if [ "$FOUND" = true ]; then
+                echo "  ⏭️  $MEMBER is already a member of $TEAM (skipping)"
+                ((SKIPPED_COUNT++))
+                ((TEAM_SKIPPED_COUNT++))
+                continue
+              fi
+              
+              echo "  ➤ Adding $MEMBER as maintainer to $TEAM..."
+              
+              # Try to add member as maintainer
+              RESPONSE=$(gh api -X PUT "orgs/$ORG/teams/$TEAM/memberships/$MEMBER" \
+                  -f role="maintainer" 2>&1)
+              
+              if [ $? -eq 0 ]; then
+                echo "    ✅ $MEMBER is now a maintainer of $TEAM"
+                ((MEMBER_COUNT++))
+                ((TEAM_ADDED_COUNT++))
+              else
+                echo "    ❌ Failed to add $MEMBER to $TEAM"
+                echo "    Error: $RESPONSE"
+                TEAM_SUCCESS=false
+                ((FAILED_COUNT++))
+              fi
+            done <<< "$DEVOPS_MEMBERS"
+            
+            echo ""
+            echo "  📊 Team $TEAM summary:"
+            echo "    - Added: $TEAM_ADDED_COUNT members"
+            echo "    - Skipped (already members): $TEAM_SKIPPED_COUNT members"
+            
+            if [ "$TEAM_SUCCESS" = true ]; then
+              SUCCESSFUL_TEAMS="${SUCCESSFUL_TEAMS}\n  - $TEAM (added $TEAM_ADDED_COUNT, skipped $TEAM_SKIPPED_COUNT)"
+            else
+              FAILED_TEAMS="${FAILED_TEAMS}\n  - $TEAM (added $TEAM_ADDED_COUNT, failed partially)"
+            fi
+            
+            echo "-----------------------------------------"
+          done
+          
+          echo ""
+          echo "====================================="
+          echo "✅ EXECUTION COMPLETE!"
+          echo "====================================="
+          echo "📊 FINAL SUMMARY:"
+          echo "   - Teams processed: $TEAM_COUNT"
+          echo "   - New maintainer assignments added: $MEMBER_COUNT"
+          echo "   - Existing members skipped: $SKIPPED_COUNT"
+          echo "   - Failed assignments: $FAILED_COUNT"
+          echo "====================================="
+          
+          if [ -n "$SUCCESSFUL_TEAMS" ]; then
+            echo ""
+            echo "✅ Successfully updated teams:"
+            echo -e "$SUCCESSFUL_TEAMS"
+          fi
+          
+          if [ -n "$FAILED_TEAMS" ]; then
+            echo ""
+            echo "❌ Teams with issues:"
+            echo -e "$FAILED_TEAMS"
+          fi
+          
+          # Create a summary for GitHub Actions
+          echo "## DevOps Maintainers Assignment Summary" >> $GITHUB_STEP_SUMMARY
+          if [ -n "$TEST_TEAMS" ] && [ "$TEST_TEAMS" != "null" ]; then
+            echo "- **Run Type:** 🔧 Test Mode (Specific Teams: $TEST_TEAMS)" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "- **Run Type:** 📅 Daily Scheduled" >> $GITHUB_STEP_SUMMARY
+          fi
+          echo "- **Teams Processed:** $TEAM_COUNT" >> $GITHUB_STEP_SUMMARY
+          echo "- **New Maintainer Assignments Added:** $MEMBER_COUNT" >> $GITHUB_STEP_SUMMARY
+          echo "- **Existing Members Skipped:** $SKIPPED_COUNT" >> $GITHUB_STEP_SUMMARY
+          echo "- **Failed Assignments:** $FAILED_COUNT" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          DEVOPS_COUNT=$(echo "$DEVOPS_MEMBERS" | wc -l)
+          echo "### DevOps Team Members ($DEVOPS_COUNT members):" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          echo "$DEVOPS_MEMBERS" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          
+          if [ -n "$SUCCESSFUL_TEAMS" ]; then
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "### ✅ Successfully Updated Teams:" >> $GITHUB_STEP_SUMMARY
+            echo '```' >> $GITHUB_STEP_SUMMARY
+            echo -e "$SUCCESSFUL_TEAMS" >> $GITHUB_STEP_SUMMARY
+            echo '```' >> $GITHUB_STEP_SUMMARY
+          fi
+          
+          # Verify the members were added for test team
+          if [ -n "$TEST_TEAMS" ] && [ "$TEST_TEAMS" != "null" ]; then
+            echo ""
+            echo "====================================="
+            echo "VERIFYING MEMBERSHIP FOR TEST TEAM"
+            echo "====================================="
+            for TEAM in $ALL_TEAMS; do
+              echo "Checking members of $TEAM team after update..."
+              echo "Current members:"
+              gh api "orgs/$ORG/teams/$TEAM/members" --jq '.[].login' 2>/dev/null | while read member; do echo "  - $member"; done
+              echo ""
+            done
+          fi
+          
+          # Always exit with success
+          exit 0
